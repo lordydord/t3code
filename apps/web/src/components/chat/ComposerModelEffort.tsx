@@ -26,6 +26,7 @@ import type { ComposerControlSize } from "./ComposerControl";
 import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
 import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
+import { IntensitySlider, modelAccentColor } from "./IntensitySlider";
 import { DockedPickerContext } from "./ProviderModelPicker";
 import {
   getTraitsSectionVisibility,
@@ -159,11 +160,20 @@ export function describeComposerEffort(
         )}
       >
         {word ? (
-          <span data-composer-control-label className="max-w-24 truncate">
+          <span
+            data-composer-control-label
+            className="max-w-24 truncate"
+            style={{ color: modelAccentColor(traits.provider, traits.model) }}
+          >
             {word}
           </span>
         ) : glyph ? (
-          <EffortGlyph count={glyph.count} filled={glyph.filled} size={size} />
+          <span
+            className="contents"
+            style={{ color: modelAccentColor(traits.provider, traits.model) }}
+          >
+            <EffortGlyph count={glyph.count} filled={glyph.filled} size={size} />
+          </span>
         ) : null}
         {fast ? <FastBolt ultra={display.speedLabel === "Ultrafast"} /> : null}
         {display.ultracode ? (
@@ -257,6 +267,8 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
     return;
   // An option's side menu is a React child here, but it moves through its own items.
   if (!event.currentTarget.contains(event.target as Node)) return;
+  // The intensity slider steps on every arrow key.
+  if (event.target instanceof HTMLInputElement && event.target.type === "range") return;
   const rows = Array.from(
     event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-effort-row]:not(:disabled)"),
   );
@@ -297,7 +309,14 @@ function EffortLevels(props: { traits: TraitsSelectionInput }) {
     effort?.descriptor.id === traits.primarySelectDescriptor?.id && traits.ultrathinkInBodyText;
   return (
     <>
-      {effort ? <EffortRows control={effort} traits={traits} locked={locked} /> : null}
+      {effort ? (
+        <EffortRows
+          control={effort}
+          traits={traits}
+          locked={locked}
+          accent={modelAccentColor(props.traits.provider, props.traits.model)}
+        />
+      ) : null}
       {others.length > 0 ? (
         <div
           className={cn("flex flex-col gap-0.5", effort && "mt-1 border-t border-border/70 pt-1")}
@@ -327,7 +346,12 @@ function EffortLevels(props: { traits: TraitsSelectionInput }) {
 
 type TraitsSelection = ReturnType<typeof useTraitsSelection>;
 
-function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; locked: boolean }) {
+function EffortRows(props: {
+  control: ColumnControl;
+  traits: TraitsSelection;
+  locked: boolean;
+  accent: string;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const { control, traits } = props;
@@ -355,24 +379,35 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
   // An "Ultrathink:" prefix selects a level the column does not offer.
   const shown = choices.some((option) => option.id === value);
   return (
-    <div role="radiogroup" aria-label={descriptor.label} className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-0.5">
       {locked ? (
         <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">
           {messages(ULTRATHINK_IN_BODY_NOTE)}
         </div>
       ) : null}
-      {choices.map((option, index) => (
-        <ColumnRow
-          key={option.id}
-          label={option.label}
-          selected={option.id === value}
-          tabStop={shown ? option.id === value : index === 0}
-          description={option.description}
-          isDefault={option.isDefault}
+      {choices.length > 1 ? (
+        <IntensitySlider
+          label={descriptor.label}
+          choices={choices}
+          value={shown ? value : null}
+          accent={props.accent}
           disabled={locked}
-          onPick={() => traits.changeSelect(control.descriptor, option.id)}
+          onPick={(id) => traits.changeSelect(control.descriptor, id)}
         />
-      ))}
+      ) : (
+        choices.map((option) => (
+          <ColumnRow
+            key={option.id}
+            label={option.label}
+            selected={option.id === value}
+            tabStop
+            description={option.description}
+            isDefault={option.isDefault}
+            disabled={locked}
+            onPick={() => traits.changeSelect(control.descriptor, option.id)}
+          />
+        ))
+      )}
     </div>
   );
 }
